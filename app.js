@@ -4,17 +4,30 @@ const localDate=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Zuri
 function error(e){$('msg').textContent=e?.message||String(e)}
 keys.forEach((k,i)=>{let l=document.createElement('label');l.textContent=labels[i];let x=document.createElement('input');x.id=k;x.inputMode=i===3?'numeric':'decimal';x.required=true;x.pattern=i===3?'[0-9]+':'[0-9]+([.,][0-9]{1,3})?';x.addEventListener('focus',()=>active=x);l.append(x);$('fields').append(l)});['GL','JO','OW','FS','HM','UM','MM','TH'].forEach(v=>$('visum').add(new Option(v,v)));
 async function load(){records=[];for(let offset=0;;offset+=500){let {data,error:e}=await db.from('tagesrapporte').select('*').order('datum').range(offset,offset+499);if(e)throw e;records.push(...data);if(data.length<500)break} $('head').replaceChildren();let h=$('head').insertRow();[...headers,...(admin?['Admin']:[])].forEach(v=>{let t=document.createElement('th');t.textContent=v;h.append(t)});$('rows').replaceChildren();records.forEach(r=>{let tr=$('rows').insertRow();[datefmt(r.datum),...keys.map(k=>fmt(r[k])),r.visum].forEach(v=>tr.insertCell().textContent=v);if(admin){let b=document.createElement('button');b.textContent='Ändern';b.onclick=()=>openEntry(r);let cell=tr.insertCell();cell.append(b);let del=document.createElement('button');del.textContent='Löschen';del.style.background='#a32b21';del.style.marginLeft='8px';del.onclick=()=>deleteRapport(r,del);cell.append(del)}})}
-async function deleteRapport(r,button){
- if(!admin)return;
- if(!window.confirm('Tagesrapport vom '+datefmt(r.datum)+' wirklich endgültig löschen?'))return;
- button.disabled=true;
- try{
-  let {data,error:e}=await db.from('tagesrapporte').delete().eq('id',r.id).select('id').single();
-  if(e)throw e;
-  if(!data)throw Error('Rapport wurde nicht gelöscht.');
-  $('msg').textContent='';await load();
- }catch(e){error(e)}finally{button.disabled=false}
+let pendingDelete=null, deleting=false;
+function deleteRapport(r,button){
+ if(!admin||deleting||$('deletedialog').open)return;
+ pendingDelete=r;
+ $('deletequestion').textContent='Möchtest du den Tagesrapport vom '+datefmt(r.datum)+' wirklich endgültig löschen?';
+ $('deletedetails').replaceChildren();
+ [['Datum',datefmt(r.datum)],...keys.map((k,i)=>[labels[i],fmt(r[k])+(i<2?' t':'')]),['Visum',r.visum]].forEach(([label,value])=>{
+  const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;$('deletedetails').append(dt,dd);
+ });
+ $('deletemsg').textContent='';$('deleteconfirm').disabled=false;$('deletecancel').disabled=false;$('deletedialog').showModal();
 }
+$('deletecancel').onclick=()=>{if(!deleting)$('deletedialog').close()};
+$('deletedialog').addEventListener('cancel',e=>{if(deleting)e.preventDefault()});
+$('deletedialog').addEventListener('close',()=>{pendingDelete=null});
+$('deleteconfirm').onclick=async()=>{
+ if(!admin||!pendingDelete||deleting)return;
+ const r=pendingDelete;deleting=true;$('deleteconfirm').disabled=true;$('deletecancel').disabled=true;$('deletemsg').textContent='';
+ try{
+  const {data,error:e}=await db.from('tagesrapporte').delete().eq('id',r.id).select('id').single();
+  if(e)throw e;if(!data)throw Error('Rapport wurde nicht gelöscht.');
+  $('deletedialog').close();$('msg').textContent='';
+  try{await load()}catch(e){error('Rapport gelöscht. Übersicht konnte nicht aktualisiert werden: '+e.message)}
+ }catch(e){$('deletemsg').textContent=e.message||String(e)}finally{deleting=false;$('deleteconfirm').disabled=false;$('deletecancel').disabled=false}
+};
 async function refresh(){try{let {data:{session}}=await db.auth.getSession();let logged=!!session;admin=false;if(logged){let {data,error:e}=await db.rpc('ist_admin');if(e)throw e;admin=!!data;await load()}else{$('rows').replaceChildren();records=[]}$('login').hidden=logged;$('overview').hidden=!logged;$('add').hidden=!logged;$('logout').hidden=!logged;$('export').hidden=!admin;$('msg').textContent=''}catch(e){error(e)}}
 function loginMode(){let isAdmin=$('loginrole').value==='admin';$('emailrow').hidden=!isAdmin;$('email').disabled=!isAdmin;$('email').required=isAdmin;$('password').value=''}$('loginrole').onchange=loginMode;loginMode();
 $('loginform').onsubmit=async e=>{e.preventDefault();let {error:err}=await db.auth.signInWithPassword({email:$('loginrole').value==='admin'?$('email').value.trim():'guido.leuenberger@muellerstetten.ch',password:$('password').value});$('password').value='';if(err)error(err);else await refresh()};$('logout').onclick=async()=>{await db.auth.signOut();await refresh()};
