@@ -1,2 +1,2 @@
-# Kieswerk-Tagesrapport
+# kieswerk-tagesrapport
 Digitale Tagesrapportierung Kieswerk
