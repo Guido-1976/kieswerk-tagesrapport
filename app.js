@@ -189,6 +189,12 @@ $('add').onclick=()=>openEntry();$('cancel').onclick=()=>$('entry').close();$('b
 let vergleichsstand = null;
 let speichervorgangAktiv = false;
 
+$('entry').addEventListener('cancel', e => {
+    if (speichervorgangAktiv) {
+        e.preventDefault();
+    }
+});
+
 $('entryform').onsubmit = async e => {
     e.preventDefault();
 
