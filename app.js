@@ -83,7 +83,7 @@ async function aktuelleVergleichsrapporte(datum) {
 
 const DURCHSATZ_TOLERANZ = 10;
 
-function plausibilitaetPruefen(r) {
+function plausibilitaetPruefen(r, vergleichsrapporte) {
     const fehler = [];
     const warnungen = [];
 
@@ -93,7 +93,7 @@ function plausibilitaetPruefen(r) {
         );
     }
 
-    const andere = records
+    const andere = vergleichsrapporte
         .filter(x => x.id !== editing)
         .sort((a, b) => a.datum.localeCompare(b.datum));
 
