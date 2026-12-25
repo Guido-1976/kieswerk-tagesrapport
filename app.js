@@ -1,8 +1,30 @@
 
+
+const SUPABASE_URL =
+    'https://pmqtnzfigsblqanbxvxm.supabase.co';
+
+const SUPABASE_KEY =
+    'sb_publishable_2KTkesbTZjfFjcBbcsjKfA_geoG6u70';
+
+// Sicherheitssperre der Entwicklungsumgebung
+if (SUPABASE_URL !==
+    'https://pmqtnzfigsblqanbxvxm.supabase.co') {
+
+    document.getElementById('msg').textContent =
+        'SICHERHEITSSPERRE: Falsche Datenbankverbindung!';
+
+    document.getElementById('login').hidden = true;
+
+    throw new Error(
+        'Entwicklungs-App darf nur die Testdatenbank verwenden.'
+    );
+}
+
 const db = supabase.createClient(
-    'https://pmqtnzfigsblqanbxvxm.supabase.co',
-    'sb_publishable_2KTkesbTZjfFjcBbcsjKfA_geoG6u70'
+    SUPABASE_URL,
+    SUPABASE_KEY
 );
+
 
 const $=id=>document.getElementById(id), keys=['tagesproduktion','gesamtproduktion','gesamtbetriebsstunden','schlammpressungen_total'], labels=['Tagesdurchsatz [t]','Gesamtdurchsatz [t]','Gesamtbetriebsstunden','Schlammpressungen Total'], headers=['Datum',...labels,'Visum'];let admin=false,records=[],editing=null,review=false,active=null;
 const localDate=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Zurich'}), fmt=n=>Number(n).toLocaleString('de-CH',{maximumFractionDigits:3}), datefmt=d=>d.split('-').reverse().join('.');
