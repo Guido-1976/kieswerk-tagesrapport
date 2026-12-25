@@ -137,7 +137,93 @@ function plausibilitaetPruefen(r) {
 function setReview(v){review=v;$('review').hidden=!v;$('back').hidden=!v;$('next').textContent=v?'Definitiv speichern':'Weiter zur Kontrolle';$('confirm').checked=false;['datum',...keys,'visum'].forEach(k=>$(k).disabled=v)}
 function openEntry(r){editing=r?.id??null;$('entrytitle').textContent=r?'Admin – Rapport ändern':'Neue Aufnahme';$('datum').value=r?.datum||localDate();keys.forEach(k=>$(k).value=r?.[k]??'');$('visum').value=r?.visum||'';$('entrymsg').textContent='';setReview(false);$('entry').showModal()}
 $('add').onclick=()=>openEntry();$('cancel').onclick=()=>$('entry').close();$('back').onclick=()=>setReview(false);
-$('entryform').onsubmit=async e=>{e.preventDefault();let r={datum:$('datum').value,visum:$('visum').value};keys.forEach(k=>r[k]=Number($(k).value.replace(',','.')));if(!review){if(records.some(x=>x.datum===r.datum&&x.id!==editing)){$('entrymsg').textContent='Für dieses Datum besteht bereits ein Rapport.';return}$('summary').textContent=[datefmt(r.datum),...keys.map((k,i)=>labels[i]+': '+fmt(r[k])),r.visum].join(' · ');$('entrymsg').textContent='';setReview(true);return}if(!$('confirm').checked){$('entrymsg').textContent='Bitte Kontrolle bestätigen.';return}$('next').disabled=true;try{let q=editing===null?db.from('tagesrapporte').insert({...r,bestaetigt:true}):db.from('tagesrapporte').update(r).eq('id',editing).select('id').single();let {error:e}=await q;if(e)throw e;$('entry').close();await load()}catch(e){$('entrymsg').textContent=e.message}finally{$('next').disabled=false}};
+
+$('entryform').onsubmit = async e => {
+    e.preventDefault();
+
+    const r = {
+        datum: $('datum').value,
+        visum: $('visum').value
+    };
+
+    keys.forEach(k => {
+        r[k] = Number($(k).value.replace(',', '.'));
+    });
+
+    if (!review) {
+
+        if (records.some(x =>
+            x.datum === r.datum && x.id !== editing
+        )) {
+            $('entrymsg').textContent =
+                'Für dieses Datum besteht bereits ein Rapport.';
+            return;
+        }
+
+        const pruefung = plausibilitaetPruefen(r);
+
+        if (pruefung.fehler.length > 0) {
+            $('entrymsg').textContent =
+                pruefung.fehler.join('\n');
+            return;
+        }
+
+        $('summary').textContent = [
+            datefmt(r.datum),
+            ...keys.map((k, i) =>
+                labels[i] + ': ' + fmt(r[k])
+            ),
+            r.visum
+        ].join(' · ');
+
+        setReview(true);
+
+        if (pruefung.warnungen.length > 0) {
+            $('entrymsg').textContent =
+                'ACHTUNG – Plausibilitätskontrolle\n\n' +
+                pruefung.warnungen.join('\n\n') +
+                '\n\nBitte Angaben kontrollieren. ' +
+                'Bei korrekten Werten darf der Rapport ' +
+                'trotzdem bestätigt werden.';
+        } else {
+            $('entrymsg').textContent = '';
+        }
+
+        return;
+    }
+
+    if (!$('confirm').checked) {
+        $('entrymsg').textContent =
+            'Bitte Kontrolle bestätigen.';
+        return;
+    }
+
+    $('next').disabled = true;
+
+    try {
+        const q = editing === null
+            ? db.from('tagesrapporte')
+                .insert({...r, bestaetigt: true})
+            : db.from('tagesrapporte')
+                .update(r)
+                .eq('id', editing)
+                .select('id')
+                .single();
+
+        const {error: e} = await q;
+
+        if (e) throw e;
+
+        $('entry').close();
+        await load();
+
+    } catch (e) {
+        $('entrymsg').textContent = e.message;
+    } finally {
+        $('next').disabled = false;
+    }
+};
+
 $('export').onclick=()=>{let d=localDate();$('from').value=d.slice(0,7)+'-01';$('to').value=d;$('exportmsg').textContent='';$('exports').showModal()};$('closeexport').onclick=()=>$('exports').close();function selection(){if(!admin)throw Error('Nur Admin');let a=$('from').value,b=$('to').value;if(!a||!b||a>b)throw Error('Ungültiger Zeitraum');let rs=records.filter(r=>r.datum>=a&&r.datum<=b);if(!rs.length)throw Error('Keine Rapporte im Zeitraum');return {rs,a,b,total:rs.reduce((s,r)=>s+Number(r.tagesproduktion),0)}}
 async function exportFile(type){try{
  const {rs,a,b,total}=selection(),name='Kieswerk_'+a+'_'+b;
