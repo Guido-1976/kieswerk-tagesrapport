@@ -31,6 +31,54 @@ $('deleteconfirm').onclick=async()=>{
 async function refresh(){try{let {data:{session}}=await db.auth.getSession();let logged=!!session;admin=false;if(logged){let {data,error:e}=await db.rpc('ist_admin');if(e)throw e;admin=!!data;await load()}else{$('rows').replaceChildren();records=[]}$('login').hidden=logged;$('overview').hidden=!logged;$('add').hidden=!logged;$('logout').hidden=!logged;$('export').hidden=!admin;$('msg').textContent=''}catch(e){error(e)}}
 function loginMode(){let isAdmin=$('loginrole').value==='admin';$('emailrow').hidden=!isAdmin;$('email').disabled=!isAdmin;$('email').required=isAdmin;$('password').value=''}$('loginrole').onchange=loginMode;loginMode();
 $('loginform').onsubmit=async e=>{e.preventDefault();let {error:err}=await db.auth.signInWithPassword({email:$('loginrole').value==='admin'?$('email').value.trim():'guido.leuenberger@muellerstetten.ch',password:$('password').value});$('password').value='';if(err)error(err);else await refresh()};$('logout').onclick=async()=>{await db.auth.signOut();await refresh()};
+
+// Aktuelle Vergleichsrapporte aus Supabase abrufen
+
+async function aktuelleVergleichsrapporte(datum) {
+    const basis = () => {
+        let q = db.from('tagesrapporte').select('*');
+
+        if (editing !== null) {
+            q = q.neq('id', editing);
+        }
+
+        return q;
+    };
+
+    const [vorher, gleich, nachher] = await Promise.all([
+        basis()
+            .lt('datum', datum)
+            .order('datum', {ascending: false})
+            .limit(1),
+
+        basis()
+            .eq('datum', datum)
+            .limit(1),
+
+        basis()
+            .gt('datum', datum)
+            .order('datum', {ascending: true})
+            .limit(1)
+    ]);
+
+    for (const antwort of [vorher, gleich, nachher]) {
+        if (antwort.error) {
+            throw new Error(
+                'Aktuelle Rapportdaten konnten nicht ' +
+                'geladen werden: ' + antwort.error.message
+            );
+        }
+    }
+
+    return [
+        ...vorher.data,
+        ...gleich.data,
+        ...nachher.data
+    ];
+}
+
+// Ende Abruf der Vergleichsrapporte
+
 // Beginn Plausibilitätskontrollen
 
 const DURCHSATZ_TOLERANZ = 10;
