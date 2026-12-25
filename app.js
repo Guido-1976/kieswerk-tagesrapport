@@ -186,8 +186,13 @@ function setReview(v){review=v;$('review').hidden=!v;$('back').hidden=!v;$('next
 function openEntry(r){editing=r?.id??null;$('entrytitle').textContent=r?'Admin – Rapport ändern':'Neue Aufnahme';$('datum').value=r?.datum||localDate();keys.forEach(k=>$(k).value=r?.[k]??'');$('visum').value=r?.visum||'';$('entrymsg').textContent='';setReview(false);$('entry').showModal()}
 $('add').onclick=()=>openEntry();$('cancel').onclick=()=>$('entry').close();$('back').onclick=()=>setReview(false);
 
+let vergleichsstand = null;
+let speichervorgangAktiv = false;
+
 $('entryform').onsubmit = async e => {
     e.preventDefault();
+
+    if (speichervorgangAktiv) return;
 
     const r = {
         datum: $('datum').value,
@@ -198,57 +203,90 @@ $('entryform').onsubmit = async e => {
         r[k] = Number($(k).value.replace(',', '.'));
     });
 
-    if (!review) {
-
-        if (records.some(x =>
-            x.datum === r.datum && x.id !== editing
-        )) {
-            $('entrymsg').textContent =
-                'Für dieses Datum besteht bereits ein Rapport.';
-            return;
-        }
-
-        const pruefung = plausibilitaetPruefen(r);
-
-        if (pruefung.fehler.length > 0) {
-            $('entrymsg').textContent =
-                pruefung.fehler.join('\n');
-            return;
-        }
-
-        $('summary').textContent = [
-            datefmt(r.datum),
-            ...keys.map((k, i) =>
-                labels[i] + ': ' + fmt(r[k])
-            ),
-            r.visum
-        ].join(' · ');
-
-        setReview(true);
-
-        if (pruefung.warnungen.length > 0) {
-            $('entrymsg').textContent =
-                'ACHTUNG – Plausibilitätskontrolle\n\n' +
-                pruefung.warnungen.join('\n\n') +
-                '\n\nBitte Angaben kontrollieren. ' +
-                'Bei korrekten Werten darf der Rapport ' +
-                'trotzdem bestätigt werden.';
-        } else {
-            $('entrymsg').textContent = '';
-        }
-
-        return;
-    }
-
-    if (!$('confirm').checked) {
+    if (review && !$('confirm').checked) {
         $('entrymsg').textContent =
             'Bitte Kontrolle bestätigen.';
         return;
     }
 
+    speichervorgangAktiv = true;
     $('next').disabled = true;
+    $('back').disabled = true;
+    $('cancel').disabled = true;
+
+    const warReview = review;
+    ['datum', ...keys, 'visum'].forEach(k => {
+        $(k).disabled = true;
+    });
 
     try {
+        const vergleichsrapporte =
+            await aktuelleVergleichsrapporte(r.datum);
+
+        if (!$('entry').open) return;
+
+        if (vergleichsrapporte.some(x =>
+            x.datum === r.datum && x.id !== editing
+        )) {
+            setReview(false);
+            $('entrymsg').textContent =
+                'Für dieses Datum besteht bereits ein Rapport.';
+            return;
+        }
+
+        const pruefung =
+            plausibilitaetPruefen(r, vergleichsrapporte);
+
+        if (pruefung.fehler.length > 0) {
+            setReview(false);
+            $('entrymsg').textContent =
+                pruefung.fehler.join('\n');
+            return;
+        }
+
+        const neuerVergleichsstand = JSON.stringify({
+            eingabe: r,
+            editing: editing,
+            rapporte: vergleichsrapporte.map(x => [
+                x.id,
+                x.datum,
+                ...keys.map(k => Number(x[k]))
+            ]),
+            warnungen: pruefung.warnungen
+        });
+
+        const warntext = pruefung.warnungen.length
+            ? 'ACHTUNG – Plausibilitätskontrolle\n\n' +
+              pruefung.warnungen.join('\n\n') +
+              '\n\nBitte Angaben kontrollieren. ' +
+              'Bei korrekten Werten darf der Rapport ' +
+              'trotzdem bestätigt werden.'
+            : '';
+
+        if (!warReview ||
+            vergleichsstand !== neuerVergleichsstand) {
+
+            vergleichsstand = neuerVergleichsstand;
+
+            $('summary').textContent = [
+                datefmt(r.datum),
+                ...keys.map((k, i) =>
+                    labels[i] + ': ' + fmt(r[k])
+                ),
+                r.visum
+            ].join(' · ');
+
+            setReview(true);
+
+            $('entrymsg').textContent =
+                (warReview
+                    ? 'Die Vergleichsdaten haben sich geändert. ' +
+                      'Bitte erneut kontrollieren und bestätigen.\n\n'
+                    : '') + warntext;
+
+            return;
+        }
+
         const q = editing === null
             ? db.from('tagesrapporte')
                 .insert({...r, bestaetigt: true})
@@ -258,21 +296,40 @@ $('entryform').onsubmit = async e => {
                 .select('id')
                 .single();
 
-        const {error: e} = await q;
+        const {error: speicherfehler} = await q;
 
-        if (e) throw e;
+        if (speicherfehler) throw speicherfehler;
 
+        vergleichsstand = null;
         $('entry').close();
-        await load();
+
+        try {
+            await load();
+        } catch (ladefehler) {
+            error(
+                'Rapport gespeichert. Übersicht konnte ' +
+                'nicht aktualisiert werden: ' +
+                ladefehler.message
+            );
+        }
 
     } catch (e) {
-        $('entrymsg').textContent = e.message;
+        $('confirm').checked = false;
+        $('entrymsg').textContent =
+            e.message || String(e);
+
     } finally {
+        speichervorgangAktiv = false;
         $('next').disabled = false;
+        $('back').disabled = false;
+        $('cancel').disabled = false;
+
+        ['datum', ...keys, 'visum'].forEach(k => {
+            $(k).disabled = review;
+        });
     }
 };
 
-$('export').onclick=()=>{let d=localDate();$('from').value=d.slice(0,7)+'-01';$('to').value=d;$('exportmsg').textContent='';$('exports').showModal()};$('closeexport').onclick=()=>$('exports').close();function selection(){if(!admin)throw Error('Nur Admin');let a=$('from').value,b=$('to').value;if(!a||!b||a>b)throw Error('Ungültiger Zeitraum');let rs=records.filter(r=>r.datum>=a&&r.datum<=b);if(!rs.length)throw Error('Keine Rapporte im Zeitraum');return {rs,a,b,total:rs.reduce((s,r)=>s+Number(r.tagesproduktion),0)}}
 async function exportFile(type){try{
  const {rs,a,b,total}=selection(),name='Kieswerk_'+a+'_'+b;
  const prior=records.filter(r=>r.datum<a).at(-1),last=rs.at(-1);
