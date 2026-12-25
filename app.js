@@ -1,4 +1,9 @@
-const db=supabase.createClient('https://ffbtfttojkjkaejknxgm.supabase.co','sb_publishable_Q7yg7mkniqL4_Lr4D3-Hbg_XF9AKq_-');
+
+const db = supabase.createClient(
+    'https://pmqtnzfigsblqanbxvxm.supabase.co',
+    'sb_publishable_2KTkesbTZjfFjcBbcsjKfA_geoG6u70'
+);
+
 const $=id=>document.getElementById(id), keys=['tagesproduktion','gesamtproduktion','gesamtbetriebsstunden','schlammpressungen_total'], labels=['Tagesdurchsatz [t]','Gesamtdurchsatz [t]','Gesamtbetriebsstunden','Schlammpressungen Total'], headers=['Datum',...labels,'Visum'];let admin=false,records=[],editing=null,review=false,active=null;
 const localDate=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Zurich'}), fmt=n=>Number(n).toLocaleString('de-CH',{maximumFractionDigits:3}), datefmt=d=>d.split('-').reverse().join('.');
 function error(e){$('msg').textContent=e?.message||String(e)}
