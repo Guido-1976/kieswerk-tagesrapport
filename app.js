@@ -183,7 +183,29 @@ function plausibilitaetPruefen(r, vergleichsrapporte) {
 
 // Ende Plausibilitätskontrollen
 function setReview(v){review=v;$('review').hidden=!v;$('back').hidden=!v;$('next').textContent=v?'Definitiv speichern':'Weiter zur Kontrolle';$('confirm').checked=false;['datum',...keys,'visum'].forEach(k=>$(k).disabled=v)}
-function openEntry(r){editing=r?.id??null;$('entrytitle').textContent=r?'Admin – Rapport ändern':'Neue Aufnahme';$('datum').value=r?.datum||localDate();keys.forEach(k=>$(k).value=r?.[k]??'');$('visum').value=r?.visum||'';$('entrymsg').textContent='';setReview(false);$('entry').showModal()}
+
+function openEntry(r) {
+    if (speichervorgangAktiv) return;
+
+    vergleichsstand = null;
+    editing = r?.id ?? null;
+
+    $('entrytitle').textContent =
+        r ? 'Admin – Rapport ändern' : 'Neue Aufnahme';
+
+    $('datum').value = r?.datum || localDate();
+
+    keys.forEach(k => {
+        $(k).value = r?.[k] ?? '';
+    });
+
+    $('visum').value = r?.visum || '';
+    $('entrymsg').textContent = '';
+
+    setReview(false);
+    $('entry').showModal();
+}
+
 $('add').onclick=()=>openEntry();$('cancel').onclick=()=>$('entry').close();$('back').onclick=()=>setReview(false);
 
 let vergleichsstand = null;
