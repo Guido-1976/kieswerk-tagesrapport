@@ -258,6 +258,9 @@ $('entryform').onsubmit = async e => {
     $('next').disabled = true;
     $('back').disabled = true;
     $('cancel').disabled = true;
+ 
+ $('confirm').disabled = true;
+
 
     const warReview = review;
     ['datum', ...keys, 'visum'].forEach(k => {
@@ -368,6 +371,8 @@ $('entryform').onsubmit = async e => {
         $('next').disabled = false;
         $('back').disabled = false;
         $('cancel').disabled = false;
+
+$('confirm').disabled = false;
 
         ['datum', ...keys, 'visum'].forEach(k => {
             $(k).disabled = review;
