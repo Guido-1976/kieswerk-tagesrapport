@@ -206,7 +206,24 @@ function openEntry(r) {
     $('entry').showModal();
 }
 
-$('add').onclick=()=>openEntry();$('cancel').onclick=()=>$('entry').close();$('back').onclick=()=>setReview(false);
+
+$('add').onclick = () => openEntry();
+
+$('cancel').onclick = () => {
+    if (!speichervorgangAktiv) {
+        $('entry').close();
+    }
+};
+
+$('back').onclick = () => {
+    if (speichervorgangAktiv) return;
+
+    vergleichsstand = null;
+    $('entrymsg').textContent = '';
+
+    setReview(false);
+};
+
 
 let vergleichsstand = null;
 let speichervorgangAktiv = false;
