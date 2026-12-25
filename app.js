@@ -22,7 +22,15 @@ $('deleteconfirm').onclick=async()=>{
  if(!admin||!pendingDelete||deleting)return;
  const r=pendingDelete;deleting=true;$('deleteconfirm').disabled=true;$('deletecancel').disabled=true;$('deletemsg').textContent='';
  try{
-  const {data,error:e}=await db.from('tagesrapporte').delete().eq('id',r.id).select('id').single();
+  
+const {data,error:e} = await db.rpc(
+    'rapport_sicher_loeschen',
+    {
+        p_id: r.id,
+        p_version: r.version
+    }
+);
+
   if(e)throw e;if(!data)throw Error('Rapport wurde nicht gelöscht.');
   $('deletedialog').close();$('msg').textContent='';
   try{await load()}catch(e){error('Rapport gelöscht. Übersicht konnte nicht aktualisiert werden: '+e.message)}
