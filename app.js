@@ -330,6 +330,7 @@ $('entryform').onsubmit = async e => {
     }
 };
 
+$('export').onclick=()=>{let d=localDate();$('from').value=d.slice(0,7)+'-01';$('to').value=d;$('exportmsg').textContent='';$('exports').showModal()};$('closeexport').onclick=()=>$('exports').close();function selection(){if(!admin)throw Error('Nur Admin');let a=$('from').value,b=$('to').value;if(!a||!b||a>b)throw Error('Ungültiger Zeitraum');let rs=records.filter(r=>r.datum>=a&&r.datum<=b);if(!rs.length)throw Error('Keine Rapporte im Zeitraum');return {rs,a,b,total:rs.reduce((s,r)=>s+Number(r.tagesproduktion),0)}}
 async function exportFile(type){try{
  const {rs,a,b,total}=selection(),name='Kieswerk_'+a+'_'+b;
  const prior=records.filter(r=>r.datum<a).at(-1),last=rs.at(-1);
@@ -358,3 +359,4 @@ async function exportFile(type){try{
  $('exportmsg').textContent='Datei erstellt. Über Downloads per E-Mail oder WhatsApp teilen.';
 }catch(e){$('exportmsg').textContent=e.message}}
 $('excel').onclick=()=>exportFile('excel');$('pdf').onclick=()=>exportFile('pdf');refresh();
+
