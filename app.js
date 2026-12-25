@@ -361,10 +361,16 @@ $('entryform').onsubmit = async e => {
             );
         }
 
-    } catch (e) {
-        $('confirm').checked = false;
-        $('entrymsg').textContent =
-            e.message || String(e);
+    
+} catch (e) {
+    vergleichsstand = null;
+    setReview(false);
+
+    $('entrymsg').textContent =
+        'Vorgang fehlgeschlagen: ' +
+        (e.message || String(e)) +
+        '\n\nBitte Angaben erneut kontrollieren.';
+
 
     } finally {
         speichervorgangAktiv = false;
