@@ -31,6 +31,109 @@ $('deleteconfirm').onclick=async()=>{
 async function refresh(){try{let {data:{session}}=await db.auth.getSession();let logged=!!session;admin=false;if(logged){let {data,error:e}=await db.rpc('ist_admin');if(e)throw e;admin=!!data;await load()}else{$('rows').replaceChildren();records=[]}$('login').hidden=logged;$('overview').hidden=!logged;$('add').hidden=!logged;$('logout').hidden=!logged;$('export').hidden=!admin;$('msg').textContent=''}catch(e){error(e)}}
 function loginMode(){let isAdmin=$('loginrole').value==='admin';$('emailrow').hidden=!isAdmin;$('email').disabled=!isAdmin;$('email').required=isAdmin;$('password').value=''}$('loginrole').onchange=loginMode;loginMode();
 $('loginform').onsubmit=async e=>{e.preventDefault();let {error:err}=await db.auth.signInWithPassword({email:$('loginrole').value==='admin'?$('email').value.trim():'guido.leuenberger@muellerstetten.ch',password:$('password').value});$('password').value='';if(err)error(err);else await refresh()};$('logout').onclick=async()=>{await db.auth.signOut();await refresh()};
+// Beginn Plausibilitätskontrollen
+
+const DURCHSATZ_TOLERANZ = 10;
+
+function plausibilitaetPruefen(r) {
+    const fehler = [];
+    const warnungen = [];
+
+    if (r.datum > localDate()) {
+        fehler.push(
+            'Das Rapportdatum darf nicht in der Zukunft liegen.'
+        );
+    }
+
+    const andere = records
+        .filter(x => x.id !== editing)
+        .sort((a, b) => a.datum.localeCompare(b.datum));
+
+    const vorher = andere
+        .filter(x => x.datum < r.datum)
+        .at(-1);
+
+    const nachher = andere
+        .find(x => x.datum > r.datum);
+
+    const tageZwischen = (a, b) =>
+        Math.round(
+            (Date.parse(b + 'T00:00:00Z') -
+             Date.parse(a + 'T00:00:00Z')) / 86400000
+        );
+
+    function vergleich(a, b) {
+        const zeitraum = tageZwischen(a.datum, b.datum);
+        const bezug =
+            datefmt(a.datum) + ' bis ' + datefmt(b.datum);
+
+        const zaehler = [
+            ['gesamtproduktion', 'Gesamtdurchsatz', ' t'],
+            ['gesamtbetriebsstunden', 'Gesamtbetriebsstunden', ' h'],
+            ['schlammpressungen_total', 'Schlammpressungen Total', '']
+        ];
+
+        for (const [feld, name, einheit] of zaehler) {
+            const differenz =
+                Number(b[feld]) - Number(a[feld]);
+
+            if (differenz < 0) {
+                warnungen.push(
+                    name + ': Rückgang um ' +
+                    fmt(Math.abs(differenz)) + einheit +
+                    ' (' + bezug + ').'
+                );
+            }
+        }
+
+        const stunden =
+            Number(b.gesamtbetriebsstunden) -
+            Number(a.gesamtbetriebsstunden);
+
+        if (zeitraum > 0 && stunden > 24 * zeitraum) {
+            warnungen.push(
+                'Betriebsstunden: Zunahme um ' +
+                fmt(stunden) + ' h in ' +
+                zeitraum + ' Tag(en). ' +
+                'Maximal erwartet: ' +
+                (24 * zeitraum) + ' h.'
+            );
+        }
+
+        if (zeitraum === 1) {
+            const erwartet =
+                Number(a.gesamtproduktion) +
+                Number(b.tagesproduktion);
+
+            const differenz = Math.round(
+                (Number(b.gesamtproduktion) - erwartet) * 1000
+            ) / 1000;
+
+            if (Math.abs(differenz) > DURCHSATZ_TOLERANZ) {
+                warnungen.push(
+                    'Durchsatzdifferenz: ' +
+                    (differenz > 0 ? '+' : '') +
+                    fmt(differenz) + ' t' +
+                    ' (' + bezug + '). ' +
+                    'Toleranz: ±' +
+                    DURCHSATZ_TOLERANZ + ' t.'
+                );
+            }
+        }
+    }
+
+    if (vorher) {
+        vergleich(vorher, r);
+    }
+
+    if (nachher) {
+        vergleich(r, nachher);
+    }
+
+    return { fehler, warnungen };
+}
+
+// Ende Plausibilitätskontrollen
 function setReview(v){review=v;$('review').hidden=!v;$('back').hidden=!v;$('next').textContent=v?'Definitiv speichern':'Weiter zur Kontrolle';$('confirm').checked=false;['datum',...keys,'visum'].forEach(k=>$(k).disabled=v)}
 function openEntry(r){editing=r?.id??null;$('entrytitle').textContent=r?'Admin – Rapport ändern':'Neue Aufnahme';$('datum').value=r?.datum||localDate();keys.forEach(k=>$(k).value=r?.[k]??'');$('visum').value=r?.visum||'';$('entrymsg').textContent='';setReview(false);$('entry').showModal()}
 $('add').onclick=()=>openEntry();$('cancel').onclick=()=>$('entry').close();$('back').onclick=()=>setReview(false);
